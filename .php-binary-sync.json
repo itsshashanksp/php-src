@@ -1,0 +1,7 @@
+{
+  "archive": "php-8.6.0-Win32-vs18-x64.zip",
+  "build_variant": "TS x64",
+  "php_version": "8.6.0",
+  "sha256": "daf3639addc12197bfea7aff8797edc78939f5d8809e0cced49d899347c337b0",
+  "upstream_url": "https://downloads.php.net/~windows/releases/archives/php-8.6.0-Win32-vs18-x64.zip"
+}
