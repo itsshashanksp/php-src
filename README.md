@@ -1,143 +1,82 @@
-# PHP 8.5 Windows x64 Binary Mirror
+# PHP Windows x64 Binary Mirror — Automatic Release Discovery
 
-This repository maintains an automated, versioned mirror of the official PHP
-8.5 Windows x64 binary distributions. It tracks both the Non Thread Safe (NTS)
-and Thread Safe (TS) builds published by the PHP project.
+An independent, automated mirror of official PHP Windows x64 Thread Safe (TS)
+and Non Thread Safe (NTS) binary ZIP distributions.
 
-The `automation-master` branch contains the GitHub Actions workflow,
-synchronization script, and documentation. The binary distributions are kept
-on two independent moving branches, rather than creating a new branch for each
-patch release.
+**Status:** Candidate upgrade. Review and run the GitHub Actions dry run before
+enabling automatic publishing. No repository branches are modified by downloading
+this package.
 
-This is an independent mirror, not an official PHP distribution channel.
+## Branches
 
-## Branch structure
+- `automation-master`: automation, documentation, tests.
+- `php-{major}.{minor}.x-nts-x64`: moving NTS binary branch.
+- `php-{major}.{minor}.x-ts-x64`: moving TS binary branch.
 
-| Branch | Purpose |
-| --- | --- |
-| `automation-master` | Automation workflow, synchronization script, and README |
-| `php-8.5.X-nts-x64` | Latest PHP 8.5.x Windows x64 NTS binaries |
-| `php-8.5.X-ts-x64` | Latest PHP 8.5.x Windows x64 TS binaries |
+Existing PHP 8.5 branches are preserved. New series receive new branches only
+after their binaries have passed checksum verification and Windows smoke tests.
+End-of-life branches are retained, not deleted.
 
-The `X` in each binary branch name is literal. A new branch is not created for
-each patch release.
+## How it works
 
-The NTS build is normally appropriate for IIS FastCGI and command-line usage.
-The TS build is intended for environments that require a thread-safe PHP build,
-such as supported web-server module configurations.
+1. Fetch supported release series from the official PHP releases JSON API.
+2. Parse the official PHP Windows downloads page for Windows x64 ZIP links
+   and their published SHA-256 values.
+3. Select the newest complete TS/NTS pair for each discoverable series.
+4. Download each archive and verify SHA-256 before extracting.
+5. Reject ZIP traversal and symlink entries.
+6. Smoke-test the Windows PHP executable, version, architecture, TS/NTS and JSON.
+7. Compare branch metadata (archive and checksum); skip unchanged releases.
+8. Prepare isolated Git worktree commits and publish using atomic, non-force push.
 
-## Binary synchronization
+## Important limitation
 
-The Windows synchronization workflow runs on a Windows runner and performs the
-following operations:
+**The current official PHP Windows downloads page may list only the latest
+PHP series.** Supported-series discovery is dynamic, but an older series
+cannot be mirrored unless the script finds both ZIPs and trustworthy official
+SHA-256 values. Such series are logged as `Not published` and skipped. This
+is a deliberate fail-closed limitation, not full coverage of all supported
+versions. Do not claim complete multi-series mirroring until a reliable
+checksum source for every series is integrated and tested.
 
-1. Queries the official PHP release API for the latest stable PHP 8.5.x
-   version.
-2. Reads the official
-   [PHP for Windows download page](https://www.php.net/downloads.php?os=windows)
-   and selects the VS17 x64 NTS and TS binary ZIP archives.
-3. Downloads each archive from the official PHP download infrastructure.
-4. Verifies each ZIP against the SHA-256 checksum published alongside that
-   archive before extraction.
-5. Rejects unsafe ZIP paths, removes any upstream **.github** directory, and
-   checks that the extracted distribution contains **php.exe** and **ext**.
-6. Runs **php.exe** smoke tests that validate the PHP version, 64-bit
-   architecture, expected thread-safety mode, basic CLI execution, and JSON
-   encoding and decoding.
-7. Prepares updates in an isolated temporary Git clone and worktrees, leaving
-   the checked-out automation branch unchanged.
-8. Publishes both branch updates with one atomic, non-force push.
+The script does not derive checksums from downloaded files or accept
+unverified hashes.
 
-Each binary branch starts with its own orphan history. Later PHP releases append
-normal commits to that branch, preserving the complete upgrade history. If the
-same upstream archive is already recorded, the update is skipped.
+## GitHub Actions
 
-Every imported release includes a **.php-binary-sync.json** file containing:
+Workflow: `.github/workflows/php-windows-sync.yml`
 
-- the PHP version;
-- the NTS or TS x64 build variant;
-- the upstream archive name and URL;
-- the verified SHA-256 checksum.
+Daily cron: `17 4 * * *` (04:17 UTC, 09:47 IST).
 
-The same release identity and build details are also recorded in the Git commit
-message.
+Manual dispatch defaults to `dry_run: true`. Scheduled runs are live.
+For a safe rollout, temporarily disable the scheduled workflow or use a
+separate test branch until dry-run behavior is verified.
 
-### Scheduled and manual runs
+## Testing
 
-The **PHP Windows x64 Binary Sync** workflow runs on its configured schedule and
-can also be started manually from the repository's Actions page.
+```powershell
+python -m unittest discover -s tests -v
+python scripts/sync-php-windows.py --discovery-only
+python scripts/sync-php-windows.py --dry-run
+```
 
-Manual runs provide a **dry_run** option. A dry run discovers, downloads,
-verifies, extracts, tests, and prepares the current release without pushing any
-branch updates.
+The full dry run requires Windows and network access; it performs downloads,
+validation, and local commit preparation, but does not push.
 
-## Windows installation
+## Security and attribution
 
-### Clone the NTS distribution
+This is **not** an official PHP distribution channel. PHP binaries are
+published by the PHP project and retain their upstream licensing terms.
+The automation's own license does not supersede PHP's license.
 
-The NTS branch is the usual choice for PHP hosted through IIS FastCGI:
+IIS FastCGI generally uses NTS; TS is for compatible threaded SAPIs.
 
-~~~powershell
-git clone --single-branch --branch php-8.5.X-nts-x64 `
-  https://github.com/itsshashanksp/php-src.git C:\PHP-Dev
-~~~
+## Limitations and operational risks
 
-Use the TS branch instead only when the target environment specifically
-requires a thread-safe PHP build.
-
-### Update an existing checkout
-
-~~~powershell
-cd C:\PHP-Dev
-git pull --ff-only
-.\php.exe -v
-~~~
-
-Because updates are appended without rewriting branch history, an existing
-clone can be advanced with a fast-forward-only pull.
-
-For production IIS deployments, do not automatically update the files used by
-an active PHP runtime. Pull or clone the new version into a staging location,
-apply the required configuration, test the application and extensions, and
-then switch the IIS/FastCGI configuration through a controlled deployment
-process with an appropriate rollback plan.
-
-## Configuration and runtime requirements
-
-PHP's Windows builds require the supported Microsoft Visual C++ Redistributable
-for Visual Studio 2015–2022. Install and maintain the x64 runtime according to
-the requirements documented on the official PHP for Windows download page.
-
-The mirrored distribution does not manage local PHP configuration. Maintain
-environment-specific files such as **php.ini**, application secrets, extension
-settings, certificates, logs, and temporary directories outside the tracked
-checkout or through a separate deployment process. Review configuration and
-extension compatibility before every PHP upgrade.
-
-## Security and limitations
-
-- Archive integrity is checked with the SHA-256 value published by PHP over
-  HTTPS. This detects corruption or a mismatch with the published artifact, but
-  it is not an independent code-signing or provenance system.
-- The repository stores complete Windows distributions as ordinary Git blobs.
-  Retaining every upgrade commit causes repository size to grow as new binary
-  versions are imported. Repository size should be monitored against GitHub's
-  repository limits and recommendations.
-- Windows executable and DLL files do not depend on Git's Unix executable bit.
-  Git records and transfers their binary contents normally.
-- The workflow validates the bundled CLI and JSON functionality. It does not
-  test a specific application, IIS configuration, third-party extension, or
-  production deployment.
-- Consumers remain responsible for PHP configuration, runtime dependencies,
-  application testing, operational rollout, and rollback procedures.
-
-## Licensing and attribution
-
-PHP and the official Windows builds are produced by the PHP project and its
-contributors. Files mirrored on the binary branches retain their upstream
-copyright notices and licensing terms. Refer to the licensing files included
-in each distribution and the [official PHP website](https://www.php.net/) for
-authoritative project information.
-
-This repository is independently operated and is not affiliated with or
-endorsed by the PHP project.
+- Upstream HTML and metadata can change; discovery fails safely when a
+  trustworthy checksum cannot be associated with a ZIP.
+- A future PHP version may require a different compiler runtime on the runner.
+- Binary Git histories grow over time; monitor repository storage.
+- The GitHub Actions token needs permission to create/update branches.
+- No force pushes or automatic deletion of EOL branches.
+- End-to-end Windows download/push behavior must be verified in Actions.

@@ -6,7 +6,7 @@ on:
       dry_run:
         description: Validate and prepare updates without pushing
         required: false
-        default: false
+        default: true
         type: boolean
   schedule:
     - cron: "17 4 * * *"
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   synchronize:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Check out automation only
         uses: actions/checkout@v4
@@ -30,10 +30,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
-      - name: Validate and synchronize both binary variants
+      - name: Test discovery and safety rules
+        shell: pwsh
+        run: python -m unittest discover -s tests -v
+
+      - name: Validate and synchronize verified binary variants
         shell: pwsh
         env:
-          MANUAL_DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          MANUAL_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
         run: |
           $arguments = @('scripts/sync-php-windows.py')
           if ($env:MANUAL_DRY_RUN -eq 'true') {
@@ -42,6 +46,7 @@ jobs:
           python @arguments
 
       - name: Assert automation checkout was not modified
+        if: always()
         shell: pwsh
         run: |
           if (git status --porcelain) {
