@@ -1,7 +1,7 @@
 {
-  "archive": "php-8.6.0-nts-Win32-vs18-x64.zip",
+  "archive": "php-8.6.1-nts-Win32-vs18-x64.zip",
   "build_variant": "NTS x64",
-  "php_version": "8.6.0",
-  "sha256": "d4783fffe1f4ab072600daff1622a7a2df936957a787a338c59e3dbd4d846d98",
-  "upstream_url": "https://downloads.php.net/~windows/releases/archives/php-8.6.0-nts-Win32-vs18-x64.zip"
+  "php_version": "8.6.1",
+  "sha256": "48dc7691fd204713785e348f1556abf799524ef53694d5b237de388342dbe397",
+  "upstream_url": "https://downloads.php.net/~windows/releases/archives/php-8.6.1-nts-Win32-vs18-x64.zip"
 }
